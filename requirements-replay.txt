@@ -1,0 +1,3 @@
+# Replay on Python 3.12. No QP solver, Git checkout, compiler or GPU required.
+numpy==2.5.5
+matplotlib==3.11.2

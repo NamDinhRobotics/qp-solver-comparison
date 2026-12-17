@@ -13,8 +13,7 @@ what explains the clustering in every one of them.
 """
 
 import argparse
-import json
-import os
+from archive_sensitivity import ROOT, archived, crossings, prepare_outputs, save_figure
 
 import matplotlib
 matplotlib.use("Agg")
@@ -97,7 +96,7 @@ def fig_pareto(res, outdir):
                  "fastest solver is also an exact one",
                  fontsize=10.5, y=0.99)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(os.path.join(outdir, "fig_pareto." + FMT), dpi=220)
+    save_figure(fig, outdir, "fig_pareto", FMT)
     plt.close(fig)
 
 
@@ -150,7 +149,7 @@ def fig_budget(res, cpp, outdir):
                  "the field thins out\n(solid = native C++, faded = through "
                  "the Python binding)", fontsize=10)
     fig.tight_layout()
-    fig.savefig(os.path.join(outdir, "fig_budget." + FMT), dpi=220)
+    save_figure(fig, outdir, "fig_budget", FMT)
     plt.close(fig)
 
 
@@ -259,7 +258,7 @@ def fig_defaults(res, cpp, wsctl, outdir):
     fig.suptitle("Two configuration choices worth orders of magnitude",
                  fontsize=10.5, y=0.995)
     fig.tight_layout(rect=(0, 0, 1, 0.945))
-    fig.savefig(os.path.join(outdir, "fig_defaults." + FMT), dpi=220)
+    save_figure(fig, outdir, "fig_defaults", FMT)
     plt.close(fig)
 
 
@@ -293,12 +292,14 @@ def fig_crossover(res, outdir):
         ax.annotate(f"{bs:.2f} / {bc:.2f} ms", (n, r),
                     textcoords="offset points", xytext=(0, -19), ha="center",
                     fontsize=7.5, color="#555555")
-    xc = np.interp(1.0, ratio, Ns)
-    ax.plot([xc], [1.0], marker="*", ms=16, color="#c0392b", zorder=4)
-    ax.annotate(f"crossover near $N\\approx{xc:.0f}$", (xc, 1.0),
-                textcoords="offset points", xytext=(14, -26), fontsize=9,
-                color="#c0392b",
-                arrowprops=dict(arrowstyle="->", color="#c0392b", lw=1.1))
+    # Only annotate a crossing between adjacent measurements on opposite sides.
+    brackets = crossings(Ns, ratio)["brackets"]
+    for _, _, xc in brackets:
+        ax.plot([xc], [1.0], marker="*", ms=16, color="#c0392b", zorder=4)
+        ax.annotate(f"crossover near $N\\approx{xc:.0f}$", (xc, 1.0),
+                    textcoords="offset points", xytext=(14, -26), fontsize=9,
+                    color="#c0392b",
+                    arrowprops=dict(arrowstyle="->", color="#c0392b", lw=1.1))
     ax.set_xticks(Ns)
     ax.set_xlim(8, 42)
     ax.set_ylim(0.42, 7.0)
@@ -314,9 +315,9 @@ def fig_crossover(res, outdir):
                  "(labels: best sparse / best condensed median solve time)",
                  fontsize=10)
     fig.tight_layout()
-    fig.savefig(os.path.join(outdir, "fig_crossover." + FMT), dpi=220)
+    save_figure(fig, outdir, "fig_crossover", FMT)
     plt.close(fig)
-    return xc
+    return brackets
 
 
 FMT = "png"   # set from --format in main()
@@ -327,23 +328,24 @@ def main():
     ap.add_argument("--format", default="png", choices=("png", "pdf"),
                     help="raster (default, as published) or vector, which a "
                          "journal's line-art resolution rules do not bind")
-    ap.add_argument("--results", default="results.json")
-    ap.add_argument("--cpp", default="cpp_results.json")
-    ap.add_argument("--wsctl", default="warmstart_controlled.json")
+    ap.add_argument("--results", default=ROOT / "results.json")
+    ap.add_argument("--cpp", default=ROOT / "cpp_results.json")
+    ap.add_argument("--wsctl", default=ROOT / "warmstart_controlled.json")
     ap.add_argument("--outdir", default="out")
     a = ap.parse_args()
     global FMT
     FMT = a.format
-    os.makedirs(a.outdir, exist_ok=True)
-    res = json.load(open(a.results))
-    cpp = json.load(open(a.cpp))
+    res = archived(a.results, "results.json")
+    cpp = archived(a.cpp, "cpp_results.json")
+    wsctl = archived(a.wsctl, "warmstart_controlled.json")
+    prepare_outputs(a.outdir, [f"fig_{stem}.{FMT}" for stem in
+                               ("pareto", "budget", "defaults", "crossover")])
 
     fig_pareto(res, a.outdir)
     fig_budget(res, cpp, a.outdir)
-    wsctl = json.load(open(a.wsctl))
     fig_defaults(res, cpp, wsctl, a.outdir)
-    xc = fig_crossover(res, a.outdir)
-    print(f"crossover horizon (interpolated): {xc:.2f}")
+    for lo, hi, xc in fig_crossover(res, a.outdir):
+        print(f"Best available Python times: interpolation {xc:.2f} within [{lo}, {hi}].")
     print(f"wrote fig_pareto.{FMT} fig_budget.{FMT} fig_defaults.{FMT} "
           f"fig_crossover.{FMT} to", a.outdir)
 

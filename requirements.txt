@@ -1,4 +1,4 @@
-# Exact versions of the run reported in the paper.
+# Partial version record for the submitted comparison. For replay see requirements-replay.txt.
 # Three entries were not captured by that run and are left unpinned;
 # the harness now records them via importlib.metadata.
 numpy==2.4.6

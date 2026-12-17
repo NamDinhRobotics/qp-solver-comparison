@@ -1,11 +1,12 @@
-"""Generate every LaTeX table and the figure used in the paper from results.json.
+"""Replay the submitted numerical tables and Figure 2 from the original JSON.
 
-No number in the manuscript is typed by hand: each one is emitted here.
+The historical headings, labels and captions are retained on this path only.
+See README.md for interpretation and the separate measurement path.
 """
 
 import argparse
-import json
-import os
+from archive_sensitivity import ROOT, archived, prepare_outputs, save_figure
+from pathlib import Path
 
 import numpy as np
 
@@ -172,17 +173,34 @@ def proxqp_table(res):
     return "\n".join(L)
 
 
+def write_fragment(outdir, name, text):
+    folder = Path(outdir)
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / name).open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(text + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--results", default="results.json")
-    ap.add_argument("--wsctl", default="warmstart_controlled.json")
-    ap.add_argument("--matched", default="matched_tolerance.json")
+    ap.add_argument("--results", default=ROOT / "results.json")
+    ap.add_argument("--wsctl", default=ROOT / "warmstart_controlled.json")
+    ap.add_argument("--matched", default=ROOT / "matched_tolerance.json")
     ap.add_argument("--outdir", default=".")
     ap.add_argument("--format", default="png", choices=("png", "pdf"),
                     help="format for bench_horizon: raster (default) or vector")
+    ap.add_argument("--include-native-gpu", action="store_true",
+                    help="also replay the native and GPU tables from the original archive")
     a = ap.parse_args()
-    res = json.load(open(a.results))
-    os.makedirs(a.outdir, exist_ok=True)
+    res = archived(a.results, "results.json")
+    ws = archived(a.wsctl, "warmstart_controlled.json")
+    matched = archived(a.matched, "matched_tolerance.json")
+    names = ["tab_" + stem + ".tex" for stem in
+             ("accuracy", "matched", "osqpct", "overhead", "proxqp", "timing", "wsctl")]
+    if a.include_native_gpu:
+        names.extend(["tab_native.tex", "tab_gpu.tex"])
+        archived(ROOT / "cpp_results.json", "cpp_results.json")
+        archived(ROOT / "gpu_floor.json", "gpu_floor.json")
+    prepare_outputs(a.outdir, names + ["bench_horizon." + a.format])
 
     sp = sorted([k for k in res["instances"] if "sparse" in k],
                 key=lambda k: int(k.split("N")[-1]))
@@ -191,7 +209,8 @@ def main():
     Ns = [int(k.split("N")[-1]) for k in sp]
     hdr = [f"$N={n}$" for n in Ns]
 
-    W = lambda n, t: open(os.path.join(a.outdir, n), "w").write(t + "\n")
+    def W(name, text):
+        write_fragment(a.outdir, name, text)
 
     W("tab_timing.tex",
       timing_table(res, sp + ["wbc_id"], hdr + ["WBC"],
@@ -226,17 +245,13 @@ def main():
     W("tab_overhead.tex", aux_table(res))
     W("tab_proxqp.tex", proxqp_table(res))
 
-    if os.path.exists(a.matched):
-        W("tab_matched.tex", matched_table(json.load(open(a.matched))))
-    else:
-        print(f"note: {a.matched} absent; tab_matched not regenerated")
+    W("tab_matched.tex", matched_table(matched))
+    W("tab_wsctl.tex", wsctl_table(ws))
+    W("tab_osqpct.tex", osqp_ct_table(ws))
 
-    if os.path.exists(a.wsctl):
-        ws = json.load(open(a.wsctl))
-        W("tab_wsctl.tex", wsctl_table(ws))
-        W("tab_osqpct.tex", osqp_ct_table(ws))
-    else:
-        print(f"note: {a.wsctl} absent; tab_wsctl/tab_osqpct not regenerated")
+    if a.include_native_gpu:
+        emit_native_table(a.results, ROOT / "cpp_results.json", a.outdir)
+        emit_gpu_table(ROOT / "gpu_floor.json", ROOT / "cpp_results.json", a.outdir)
 
     # ---------------- figure ----------------
     import matplotlib
@@ -271,8 +286,9 @@ def main():
     fig.legend(seen.values(), seen.keys(), fontsize=7.5, ncol=6,
                loc="lower center", bbox_to_anchor=(0.5, -0.02), frameon=False)
     fig.tight_layout(rect=(0, 0.09, 1, 1))
-    fig.savefig(os.path.join(a.outdir, "bench_horizon." + a.format), dpi=220)
-    print("wrote tables + bench_horizon.png to", a.outdir)
+    save_figure(fig, a.outdir, "bench_horizon", a.format)
+    plt.close(fig)
+    print(f"wrote tables + bench_horizon.{a.format} to", a.outdir)
 
 
 # ==========================================================================
@@ -330,13 +346,12 @@ def emit_native_table(results_path, cpp_path, outdir):
     """The native C++ table. (The warm-start table this used to emit as well
     is superseded by wsctl_table, which run_all.sh writes from
     warmstart_controlled.json.)"""
-    res = json.load(open(results_path))
-    cpp = json.load(open(cpp_path))
+    res = archived(results_path, "results.json")
+    cpp = archived(cpp_path, "cpp_results.json")
     sp_keys = sorted([k for k in res["instances"] if "sparse" in k],
                      key=lambda k: int(k.split("N")[-1]))
     Ns = [int(k.split("N")[-1]) for k in sp_keys]
-    open(os.path.join(outdir, "tab_native.tex"), "w").write(
-        native_table(cpp, Ns) + "\n")
+    write_fragment(outdir, "tab_native.tex", native_table(cpp, Ns))
     print("wrote tab_native.tex")
 
 
@@ -587,12 +602,12 @@ def gpu_table(gpu, cpp):
 
 
 def emit_gpu_table(gpu_path, cpp_path, outdir):
-    gpu = json.load(open(gpu_path))
+    gpu = archived(gpu_path, "gpu_floor.json")
     if gpu.get("status") != "ok":
         print("gpu_floor.json has no measurement; tab_gpu not emitted")
         return
-    cpp = json.load(open(cpp_path))
-    open(os.path.join(outdir, "tab_gpu.tex"), "w").write(gpu_table(gpu, cpp) + "\n")
+    cpp = archived(cpp_path, "cpp_results.json")
+    write_fragment(outdir, "tab_gpu.tex", gpu_table(gpu, cpp))
     print("wrote tab_gpu.tex")
 
 

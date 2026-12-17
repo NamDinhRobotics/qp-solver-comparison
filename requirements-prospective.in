@@ -1,0 +1,17 @@
+# Resolver input for a NEW environment, never a historical version reconstruction.
+# Install once, record pip freeze --all, then use that observed lock for reruns.
+numpy
+scipy
+matplotlib
+qpsolvers
+clarabel
+cvxopt
+daqp
+ecos
+highspy
+osqp
+piqp
+proxsuite
+qpalm
+quadprog
+scs

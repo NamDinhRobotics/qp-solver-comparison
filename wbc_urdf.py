@@ -46,6 +46,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import problems  # noqa: E402  (for the friction block)
+import repro_measurement as rm
 
 # thigh and calf angles, in radians. The hips stay at zero.
 POSTURES = {
@@ -92,7 +93,16 @@ def build(robot="go2", mu=0.6, fz_min=5.0, fz_max=250.0, eps=1e-4,
 
     robot_model = load_robot_description(f"{robot}_description",
                                          root_joint=pin.JointModelFreeFlyer())
-    model, data = robot_model.model, robot_model.data
+    model,data=robot_model.model,robot_model.data
+    import importlib,hashlib,pathlib,subprocess
+    description=importlib.import_module(f'robot_descriptions.{robot}_description')
+    urdf=pathlib.Path(description.URDF_PATH).resolve()
+    def git_value(*args):
+        try:return subprocess.check_output(['git','-C',str(urdf.parent),*args],stderr=subprocess.DEVNULL,text=True).strip()
+        except (OSError,subprocess.CalledProcessError):return None
+    model_source=dict(urdf_path=str(urdf),urdf_sha256=hashlib.sha256(urdf.read_bytes()).hexdigest(),
+                      git_commit=git_value('rev-parse','HEAD'),git_status=git_value('status','--porcelain'),
+                      source_kind='observed at generation; not historical reconstruction')
     nq, nv = model.nq, model.nv
 
     thigh, calf = POSTURES[configuration]
@@ -165,7 +175,9 @@ def build(robot="go2", mu=0.6, fz_min=5.0, fz_max=250.0, eps=1e-4,
     hin[r0 + n_joints:] = tau_max + nle[6:]
 
     mass = sum(i.mass for i in model.inertias)
-    meta = dict(robot=robot, configuration=configuration,
+    meta = dict(robot=robot,configuration=configuration,model_source=model_source,
+                benchmark_joint_limit_Nm=tau_max, urdf_effort_limits_Nm=np.asarray(model.effortLimit[6:]).tolist(),
+                joint_limits_source='fixed benchmark choice, not URDF effort limits',
                 thigh_rad=thigh, calf_rad=calf,
                 base_height_m=float(q[2]), nv=nv, n=n,
                 n_eq=Aeq.shape[0], n_in=Gin.shape[0], n_contacts=n_contacts,
@@ -191,24 +203,21 @@ def diagnose(d, x):
     return dict(fz_total_N=fz,
                 weight_N=m["weight_N"],
                 fz_over_weight=fz / m["weight_N"],
-                base_lin_acc=[round(float(c), 4) for c in vdot[3:6]],
-                base_ang_acc=[round(float(c), 4) for c in vdot[0:3]],
+                base_lin_acc=[round(float(c),4) for c in vdot[0:3]],
+                base_ang_acc=[round(float(c),4) for c in vdot[3:6]],
+                base_acceleration_order='Pinocchio free-flyer tangent: linear then angular',
+                physical_diagnostic_scope='last successful measured attempt; solver residual maxima cover all attempts',
                 max_eq_residual=float(np.max(np.abs(d["A"] @ x - d["b"]))),
-                max_ineq_violation=float(np.max(d["G"] @ x - d["h"])))
+                active_inequalities_at_1e_7=int(np.count_nonzero(np.abs(d["G"] @ x - d["h"]) <= 1e-7)),
+                max_signed_Gx_minus_h=float(np.max(d["G"] @ x - d["h"])),
+                max_ineq_violation=max(0., float(np.max(d["G"] @ x - d["h"]))))
 
 
 def environment():
-    env = dict(platform=platform.platform(), machine=platform.machine(),
-               python=platform.python_version(), numpy=np.__version__)
-    for mod in ("pinocchio", "qpsolvers", "robot_descriptions", "osqp",
-                "proxsuite", "piqp", "daqp", "scs", "clarabel", "qpalm",
-                "ecos", "cvxopt", "quadprog", "highspy"):
-        try:
-            env[mod] = getattr(__import__(mod), "__version__", "unknown")
-        except Exception:
-            env[mod] = None
+    import repro_measurement as rm
+    env = dict(platform=platform.platform(), machine=platform.machine(), python=platform.python_version(), numpy=np.__version__)
+    env.update(rm.version_map(('pinocchio','qpsolvers','robot_descriptions',*rm.EXPECTED_SOLVERS)))
     return env
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -217,36 +226,27 @@ def main():
     ap.add_argument("--out", default="wbc_urdf.json")
     ap.add_argument("--export", default=None,
                     help="also write the raw QP data for another environment")
-    a = ap.parse_args()
+    a=ap.parse_args()
+    if a.repeats<=0:ap.error('repeats must be positive')
+    rm.require_new_output(a.out)
+    if a.export:rm.require_new_output(a.export)
 
     import qpsolvers
     from qpsolvers import Problem, solve_problem
 
     def time_rows(prob, d=None, repeats=a.repeats):
+        import repro_measurement as rm
         rows = {}
-        for s in sorted(qpsolvers.available_solvers):
-            try:
-                for _ in range(3):
-                    solve_problem(prob, solver=s)
-                ts = []
-                for _ in range(repeats):
-                    t0 = time.perf_counter()
-                    sol = solve_problem(prob, solver=s)
-                    ts.append((time.perf_counter() - t0) * 1e3)
-                ts.sort()
-                ok = bool(getattr(sol, "found", False))
-                rec = dict(median_ms=statistics.median(ts),
-                           p99_ms=ts[int(0.99 * (len(ts) - 1))], found=ok)
-                if ok and sol.x is not None and d is not None:
-                    rec.update(diagnose(d, sol.x))
-                    rec["objective"] = float(
-                        0.5 * sol.x @ d["P"] @ sol.x + d["q"] @ sol.x)
-                rows[s] = rec
-            except Exception as exc:
-                rows[s] = dict(error=f"{type(exc).__name__}: {exc}")
+        for solver in rm.EXPECTED_SOLVERS:
+            row,sol=(rm.measure(prob,solve_problem,repeats,record_primal=True,solver=solver)
+                     if solver in qpsolvers.available_solvers else (rm.missing_solver(repeats),None))
+            if row['found'] and d is not None:
+                row.update(diagnose(d, sol.x)); row['objective'] = row['attempts'][-1]['objective']
+            if not row['found']: row['error'] = row['status']
+            rows[solver] = row
         return rows
 
-    out = {"env": environment(), "instances": {}}
+    out = {"schema":3,"env":environment(),"instances":{}}
 
     # the synthetic instance of problems.wbc_id, measured on this machine with
     # this solver set, so that the ranking comparison of the paper is not made
@@ -267,7 +267,7 @@ def main():
         else:
             print(f"    {s:10s} {r['median_ms']:8.4f} ms "
                   f"(p99 {r['p99_ms']:8.4f})  found={r['found']}")
-    out["synthetic"] = dict(meta=sd.get("meta", {}), rows=srows)
+    out["synthetic"] = dict(meta=sd.get("meta",{}),rows=srows,problem_hashes=rm.problem_fingerprint(sp_))
 
     export = {}
     for cfg in POSTURES:
@@ -293,15 +293,15 @@ def main():
                       f"(p99 {r['p99_ms']:8.4f})  found={r['found']}  "
                       f"f_z={r.get('fz_total_N', float('nan')):7.2f} N "
                       f"({r.get('fz_over_weight', float('nan')):.4f} W)")
-        out["instances"][cfg] = dict(meta=m, rows=rows)
+        out["instances"][cfg] = dict(meta=m,rows=rows,problem_hashes=rm.problem_fingerprint(prob))
         if a.export:
             export[cfg] = {k: np.asarray(d[k]).tolist()
                            for k in ("P", "q", "G", "h", "A", "b")}
 
-    json.dump(out, open(a.out, "w"), indent=1)
+    rm.write_json_new(a.out,out)
     print("\nwrote", a.out)
     if a.export:
-        json.dump(export, open(a.export, "w"))
+        rm.write_json_new(a.export,export)
         print("wrote", a.export)
 
 

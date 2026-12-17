@@ -18,3 +18,11 @@ venv/
 
 # os
 .DS_Store
+
+# Local reproduction directories
+.bench/
+pdf-check/
+new-smoke/
+new-full/
+new-summary.json
+new-figures/

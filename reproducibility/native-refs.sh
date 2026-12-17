@@ -1,0 +1,6 @@
+# Native dependencies for the corrected x86-64 experiment only.
+export EIGEN_REF=0688b92c9ce45b31fe8f095b5493f6ad7cf8165d
+export QPMAD_REF=11602ec9f87a62a97ba8318ebd81da6646f3c631
+export QPOASES_REF=2a576ab7f5761918b66b726f55097855b73ee54b
+export EIQUADPROG_REF=b48ba02fbd57eed786146e6ebde4aa5a0daf4ebe
+export JRL_CMAKEMODULES_REF=d587f6dbeb7fd40ec4b1986b3f53d9dafe420b35

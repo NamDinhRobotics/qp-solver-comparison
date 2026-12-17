@@ -11,11 +11,15 @@ the dense problems: the condensed MPC instances and the WBC instance. Format:
     G   (n_in*n, row-major)
     h   (n_in)
 
-All in ASCII with 17 significant digits, which round-trips an IEEE double
-exactly, so the C++ side solves bit-identical problems to the Python side.
+All in ASCII with 17 significant digits, which round-trips finite IEEE doubles.
+This does not guarantee identical generation on different numerical stacks.
+The index records the exact exported bytes and the generating seed; compare
+these hashes before interpreting cross-language timing comparisons.
 """
 
 import argparse
+import hashlib
+import json
 import os
 import sys
 
@@ -35,7 +39,10 @@ def dump(path, d):
     n = P.shape[0]
     n_eq = 0 if A is None else A.shape[0]
     n_in = G.shape[0]
-    with open(path, "w") as f:
+    arrays = (P, q, A, b, G, h)
+    if any(x is not None and not np.isfinite(x).all() for x in arrays):
+        raise ValueError("Cannot export non-finite problem data")
+    with open(path, "x") as f:
         f.write(f"{n} {n_eq} {n_in}\n")
         for M in (P,):
             np.savetxt(f, M.reshape(1, -1), fmt="%.17g")
@@ -45,22 +52,36 @@ def dump(path, d):
             np.savetxt(f, b.reshape(1, -1), fmt="%.17g")
         np.savetxt(f, G.reshape(1, -1), fmt="%.17g")
         np.savetxt(f, h.reshape(1, -1), fmt="%.17g")
-    return dict(name=os.path.basename(path), n=n, n_eq=n_eq, n_in=n_in)
+    with open(path, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()
+    return dict(name=os.path.basename(path), n=n, n_eq=n_eq, n_in=n_in,
+                sha256=digest, seed=0)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--outdir", default="problems_txt")
+    ap.add_argument("--horizons", default="10,20,30,40")
     a = ap.parse_args()
-    os.makedirs(a.outdir, exist_ok=True)
+    try:
+        horizons = [int(v) for v in a.horizons.split(",")]
+        if not horizons or any(v < 1 for v in horizons) or len(set(horizons)) != len(horizons):
+            raise ValueError
+    except ValueError:
+        ap.error("--horizons must contain distinct positive integers")
+    os.makedirs(a.outdir, exist_ok=False)
 
     index = []
-    for N in (10, 20, 30, 40):
+    for N in horizons:
         d = problems.srbd_mpc(horizon=N, form="condensed", seed=0)
         index.append(dump(os.path.join(a.outdir,
                                        f"srbd_mpc_condensed_N{N}.txt"), d))
     d = problems.wbc_id(seed=0)
     index.append(dump(os.path.join(a.outdir, "wbc_id.txt"), d))
+
+    with open(os.path.join(a.outdir, "index.json"), "x") as f:
+        json.dump({"schema": 1, "instances": index}, f, indent=2, allow_nan=False)
+        f.write("\n")
 
     for row in index:
         print(row)

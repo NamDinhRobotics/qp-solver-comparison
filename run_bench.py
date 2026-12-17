@@ -1,18 +1,12 @@
-"""
-Reproducible QP-solver benchmark for legged-robot MPC and WBC.
+"""Prospective timing and attained-quality records for the eleven Python backends.
 
-Measures, for every solver available through `qpsolvers`:
-  * solve-time distribution (median, p95, p99, max) on
-      - sparse OCP-form SRBD MPC at several horizons,
-      - condensed dense SRBD MPC at the same horizons,
-      - a dense whole-body inverse-dynamics QP;
-  * solution quality (primal residual, dual residual, duality gap);
-  * warm-start benefit over a 100-step closed-loop-like sequence;
-  * behaviour on a primal-infeasible WBC instance;
-  * CPU package energy per solve from the RAPL counters, when readable,
-    which gives Solve Frequency per Watt (SFPW) without extra hardware.
+Each attempted call and warmup records solver status, latency, objective and
+constraint residuals. Failed attempts are retained separately from successful
+latency; complete success does not imply a shared accuracy target. This module
+does not measure energy. The two-variable probe includes both wrapper and
+solver work and is not an isolated measurement of language-binding overhead.
 
-Usage:  python run_bench.py --out results.json [--quick]
+Usage: python run_bench.py --out /new/path/results.json --repeats 100
 """
 
 import argparse
@@ -30,32 +24,7 @@ import problems  # noqa: E402
 
 import qpsolvers  # noqa: E402
 from qpsolvers import Problem, solve_problem  # noqa: E402
-
-
-# --------------------------------------------------------------------------
-# RAPL energy counter (no root needed on most Ubuntu installs)
-# --------------------------------------------------------------------------
-RAPL_CANDIDATES = [
-    "/sys/class/powercap/intel-rapl:0/energy_uj",
-    "/sys/class/powercap/intel-rapl/intel-rapl:0/energy_uj",
-]
-
-
-def rapl_path():
-    for p in RAPL_CANDIDATES:
-        if os.path.exists(p):
-            try:
-                with open(p) as f:
-                    int(f.read().strip())
-                return p
-            except Exception:
-                continue
-    return None
-
-
-def rapl_read(path):
-    with open(path) as f:
-        return int(f.read().strip())      # microjoules
+import repro_measurement as rm
 
 
 # --------------------------------------------------------------------------
@@ -91,24 +60,9 @@ def relative_residual(d, x):
 
 
 def timed_solves(prob, solver, repeats, warmup=3):
-    """Return (times_ms, last_solution). Times cover the solve call only."""
-    for _ in range(warmup):
-        try:
-            solve_problem(prob, solver=solver)
-        except Exception as exc:
-            # keep the reason: "rejects sparse input" and "crashed" are
-            # different diagnoses and the record must distinguish them
-            return None, f"{type(exc).__name__}: {exc}"
-    ts, sol = [], None
-    for _ in range(repeats):
-        t0 = time.perf_counter()
-        try:
-            sol = solve_problem(prob, solver=solver)
-        except Exception as exc:
-            return None, str(exc)
-        ts.append((time.perf_counter() - t0) * 1e3)
-    return ts, sol
-
+    if solver not in qpsolvers.available_solvers:
+        return rm.missing_solver(repeats), None
+    return rm.measure(prob, solve_problem, repeats, warmup, record_primal=True, solver=solver)
 
 def quality(sol):
     if sol is None or not getattr(sol, "found", False):
@@ -133,42 +87,16 @@ def summarise(ts):
 
 
 # --------------------------------------------------------------------------
-def bench_instance(d, solvers, repeats, rpath, dense=False):
+def bench_instance(d, solvers, repeats, rpath=None, dense=False, warmup=3):
     prob = make_problem(d, dense=dense)
     rows = {}
-    for s in solvers:
-        e0 = rapl_read(rpath) if rpath else None
-        t0 = time.perf_counter()
-        ts, sol = timed_solves(prob, s, repeats)
-        wall = time.perf_counter() - t0
-        e1 = rapl_read(rpath) if rpath else None
-
-        if ts is None:
-            rows[s] = dict(status="error", error=sol if isinstance(sol, str) else "exception")
-            continue
-        rec = summarise(ts)
-        rec.update(quality(sol))
-        rec["status"] = "ok" if rec.get("found") else "not_found"
-        if rec.get("found"):
-            rv, ev = relative_residual(d, sol.x)
-            rec["rel_ineq_violation"] = rv
-            rec["rel_eq_violation"] = ev
-        if e0 is not None and e1 is not None and e1 >= e0:
-            joules = (e1 - e0) * 1e-6
-            rec["energy_j_per_solve"] = joules / (repeats + 3)
-            rec["avg_package_w"] = joules / wall if wall > 0 else None
-            if rec["energy_j_per_solve"] > 0:
-                rec["sfpw_hz_per_w"] = 1.0 / (rec["energy_j_per_solve"])
-        rows[s] = rec
+    for solver in solvers:
+        rec, _ = timed_solves(prob, solver, repeats, warmup=warmup)
+        rows[solver] = rec
     return rows
 
-
-def bench_overhead(solvers, repeats=200):
-    """Floor cost of one solve_problem() call: a 2-variable QP.
-
-    This is the per-call Python/binding overhead that is included in every
-    timing reported here, and it differs between wrappers.
-    """
+def bench_overhead(solvers, repeats=200, warmup=3):
+    """Two-variable end-to-end call cost, including wrapper and solver work."""
     # dense input: a two-variable QP is dense, and some wrappers
     # (quadprog) reject sparse matrices outright
     P = np.eye(2)
@@ -178,55 +106,71 @@ def bench_overhead(solvers, repeats=200):
     prob = Problem(P, q, G, h, None, None)
     out = {}
     for s_ in solvers:
-        ts, _ = timed_solves(prob, s_, repeats)
-        out[s_] = dict(status="error") if ts is None else summarise(ts)
+        out[s_], _ = timed_solves(prob, s_, repeats, warmup=warmup)
     return out
 
 
 def bench_proxqp_infeasibility_threshold(horizons):
-    """Does ProxQP's default eps_primal_inf cause a FALSE infeasibility claim?
+    """Compare observed native status with numerical feasible witnesses.
 
-    For each condensed instance we (a) certify feasibility with an independent
-    solver, then (b) sweep ProxQP's eps_primal_inf through its native API.
+    A finite, small-residual solution is a numerical witness; neither it nor
+    agreement among floating-point solvers is an exact certificate.
     """
     try:
         import proxsuite
-    except Exception:
+    except ImportError:
         return dict(status="proxsuite_not_available")
     out = {}
     for N in horizons:
         d = problems.srbd_mpc(horizon=N, form="condensed", seed=0)
-        P = d["P"].toarray(); q = d["q"]; G = d["G"].toarray(); h = d["h"]
-        ref = {}
-        for ref_solver in ("piqp", "daqp", "osqp", "quadprog"):
-            if ref_solver not in qpsolvers.available_solvers:
+        P, q, G, h = d["P_dense"], d["q"], d["G_dense"], d["h"]
+        prob = Problem(P,q,G,h,None,None)
+        ref, failures = {}, {}
+        for solver in ("piqp", "daqp", "osqp", "quadprog"):
+            if solver not in qpsolvers.available_solvers:
+                failures[solver] = 'not_available'
                 continue
             try:
-                sol = solve_problem(Problem(P, q, G, h, None, None),
-                                    solver=ref_solver)
-                if sol.found:
-                    ref[ref_solver] = dict(
-                        max_violation=float(np.max(G @ sol.x - h)),
-                        objective=float(0.5 * sol.x @ P @ sol.x + q @ sol.x))
-            except Exception:
-                pass
+                m = rm.check(prob,solve_problem(rm.copy_problem(prob),solver=solver))
+                ref[solver] = m
+                ref[solver]['numerical_feasible_witness'] = rm.primal_violation(m)<=1e-7
+            except Exception as exc:
+                failures[solver] = f'{type(exc).__name__}: {exc}'
+        # Four feet supporting the nominal 12 kg body. In the condensed
+        # problem there are no other constraints on this control sequence.
+        support = np.tile([0., 0., 12. * 9.81 / 4.], 4*N)
+        max_slack_signed = float(np.max(G @ support - h))
+        if max_slack_signed >= 0.:
+            raise ValueError('Nominal strict feasibility witness failed')
         sweep = {}
-        n, ni = P.shape[0], G.shape[0]
+        default_eps = None
         for eps in (1e-4, 1e-5, 1e-6, 1e-8, 0.0):
-            qp = proxsuite.proxqp.dense.QP(n, 0, ni)
-            qp.init(P, q, None, None, G, None, h)
-            qp.settings.eps_primal_inf = eps
-            qp.settings.eps_abs = 1e-9
-            qp.settings.max_iter = 20000
-            qp.solve()
-            x = qp.results.x
-            sweep[f"{eps:g}"] = dict(
-                status=str(qp.results.info.status).split(".")[-1],
-                iterations=int(qp.results.info.iter),
-                max_violation=float(np.max(G @ x - h)),
-                objective=float(0.5 * x @ P @ x + q @ x))
-        out[f"N{N}"] = dict(reference_solvers=ref, proxqp_sweep=sweep,
-                            default_eps_primal_inf=1e-4)
+            row = dict(requested_eps_primal_inf=eps, eps_abs=1e-9, max_iter=20000)
+            try:
+                qp = proxsuite.proxqp.dense.QP(P.shape[0], 0, G.shape[0])
+                observed = float(qp.settings.eps_primal_inf)
+                if default_eps is None: default_eps = observed
+                qp.settings.eps_primal_inf = eps
+                qp.settings.eps_abs = 1e-9
+                qp.settings.max_iter = 20000
+                qp.init(P,q,None,None,G,None,h)
+                qp.solve()
+                status = str(qp.results.info.status).split('.')[-1]
+                row.update(status=status, iterations=int(qp.results.info.iter),
+                           observed_eps_primal_inf=float(qp.settings.eps_primal_inf),
+                           max_violation=None, objective=None)
+                if status == 'PROXQP_SOLVED':
+                    metrics = rm.metrics(P,q,G,h,None,None,qp.results.x)
+                    row.update(metrics)
+                    row['max_violation'] = float(np.max(G@qp.results.x-h))
+            except Exception as exc:
+                row.update(status='error', error=f'{type(exc).__name__}: {exc}')
+            sweep[f'{eps:g}'] = row
+        out[f'N{N}'] = dict(strict_witness=dict(fz_per_foot_N=29.43,
+                                max_Gu_minus_h=max_slack_signed),
+                            reference_solvers=ref, reference_errors=failures,
+                            reference_kind='numerical feasible witnesses',
+                            proxqp_sweep=sweep, default_eps_primal_inf=default_eps)
     return out
 
 
@@ -236,9 +180,10 @@ def bench_infeasible(solvers):
     out = {}
     for s in solvers:
         try:
-            sol = solve_problem(prob, solver=s)
+            sol = solve_problem(rm.copy_problem(prob), solver=s)
             out[s] = dict(found=bool(getattr(sol, "found", False)),
-                          x_is_none=sol.x is None,
+                          x_is_none=sol.x is None, backend_status=rm.backend_status(sol),
+                          certificate_checked=False,
                           raised=False)
         except Exception as exc:
             out[s] = dict(found=False, raised=True, exc=type(exc).__name__)
@@ -251,23 +196,41 @@ def main():
     ap.add_argument("--out", default="results.json")
     ap.add_argument("--repeats", type=int, default=50)
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--horizons", default=None, help="comma-separated MPC horizons; default 10,20,30,40")
+    ap.add_argument("--warmup", type=int, default=3)
+    ap.add_argument("--overhead-repeats", type=int, default=200)
     args = ap.parse_args()
 
     repeats = 5 if args.quick else args.repeats
-    horizons = [10, 20] if args.quick else [10, 20, 30, 40]
+    try:
+        horizons = [int(x) for x in args.horizons.split(',')] if args.horizons else ([10,20] if args.quick else [10,20,30,40])
+    except ValueError:
+        ap.error('horizons must be comma-separated positive integers')
+    if not horizons or len(set(horizons))!=len(horizons) or min(horizons)<1:
+        ap.error('horizons must be unique positive integers')
+    if args.warmup<0 or args.overhead_repeats<=0:
+        ap.error('warmup must be nonnegative and overhead-repeats positive')
+    rm.require_new_output(args.out)
 
-    solvers = sorted(qpsolvers.available_solvers)
-    rpath = rapl_path()
+    solvers = list(rm.EXPECTED_SOLVERS)
+    if repeats <= 0: ap.error("repeats must be positive")
+    rpath = None
 
     env = dict(
-        timestamp=time.strftime("%Y-%m-%dT%H:%M:%S"),
+        timestamp_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         python=sys.version.split()[0],
         platform=platform.platform(),
         processor=platform.processor(),
         numpy=np.__version__,
         qpsolvers=qpsolvers.__version__,
-        available_solvers=solvers,
-        rapl=rpath,
+        expected_solvers=solvers,
+        available_solvers=sorted(set(qpsolvers.available_solvers) & set(rm.EXPECTED_SOLVERS)),
+        missing_solvers=sorted(set(rm.EXPECTED_SOLVERS)-set(qpsolvers.available_solvers)),
+        energy_measured=False, horizons=horizons, warmup=args.warmup,
+        measurement_profile='quick' if args.quick else 'explicit',
+        latency_scope='solve_problem call; conversions/setup performed by wrapper included',
+        percentile_method='nearest index round(p*(n-1)), ties to even',
+        validation_timed=False,
         repeats=repeats,
         versions={},
     )
@@ -296,10 +259,10 @@ def main():
     except Exception:
         pass
 
-    results = dict(env=env, instances={}, infeasible={},
+    results = dict(schema=3,protocol_version="audited-prospective-v1",env=env, instances={}, infeasible={},
                    overhead={}, proxqp_threshold={})
     print("solvers:", solvers, flush=True)
-    print("rapl:", rpath, flush=True)
+    print("energy measurement: disabled", flush=True)
 
     for N in horizons:
         for form in ("sparse", "condensed"):
@@ -308,23 +271,21 @@ def main():
             print(f"--- {key}  n={d['meta']['n']} "
                   f"n_eq={d['meta']['n_eq']} n_in={d['meta']['n_in']}", flush=True)
             results["instances"][key] = dict(
-                meta=d["meta"],
+                meta=d["meta"], problem_hashes=rm.problem_fingerprint(make_problem(d,dense=(form=="condensed"))),
                 rows=bench_instance(d, solvers, repeats, rpath,
-                                    dense=(form == "condensed")))
+                                    dense=(form == "condensed"), warmup=args.warmup))
 
     d = problems.wbc_id(seed=0)
     key = d["meta"]["name"]
     print(f"--- {key}  n={d['meta']['n']} "
           f"n_eq={d['meta']['n_eq']} n_in={d['meta']['n_in']}", flush=True)
-    results["instances"][key] = dict(meta=d["meta"],
+    results["instances"][key] = dict(meta=d["meta"], problem_hashes=rm.problem_fingerprint(make_problem(d,dense=True)),
                                      rows=bench_instance(d, solvers,
                                                          repeats * 4, rpath,
-                                                         dense=True))
+                                                         dense=True, warmup=args.warmup))
 
-    print("--- warm start ---", flush=True)
-
-    print("--- per-call overhead floor ---", flush=True)
-    results["overhead"] = bench_overhead(solvers)
+    print("--- two-variable end-to-end solve ---", flush=True)
+    results["overhead"] = bench_overhead(solvers,args.overhead_repeats,warmup=args.warmup)
 
     print("--- infeasible probe ---", flush=True)
     results["infeasible"] = bench_infeasible(solvers)
@@ -332,8 +293,7 @@ def main():
     print("--- proxqp infeasibility-threshold study ---", flush=True)
     results["proxqp_threshold"] = bench_proxqp_infeasibility_threshold(horizons)
 
-    with open(args.out, "w") as f:
-        json.dump(results, f, indent=2, default=str)
+    rm.write_json_new(args.out,results)
     print("wrote", args.out, flush=True)
 
 
