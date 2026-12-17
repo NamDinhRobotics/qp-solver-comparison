@@ -69,3 +69,22 @@ taskset -c "$QPBENCH_CPUS" "$PYTHON" -m supplementary.statistical_analysis \
 This second pass regenerates MPC and robot matrices, verifies the interface inputs and reference optima, recomputes distances from saved solver vectors where available, and solves all measured native perturbations independently. The OSQP interface comparison records vector digests and in-process distances. The native files retain objective and constraint summaries per step. Neither file contains full solution vectors for post hoc reconstruction. The offline pass validates pairing and saved scores but cannot re-solve references without the numerical stack.
 
 The analysis writes an index of file hashes. Its `guards.json` and `provenance.json` record timing eligibility and input identities. A partial analysis without a complete index is ineligible. There are no preselected winners or required timing ratios for a successful run.
+
+## Check the published summaries
+
+From the repository root, verify the contents of a matching unpacked evidence directory and compare the portable audit with the numerical summaries. Use the archived recordings for this exact comparison. New measurements will differ in time.
+
+```bash
+(cd "$EVIDENCE" && sha256sum -c SHA256SUMS)
+python -m supplementary.statistical_analysis.verify_export ./audit-new supplementary/results
+python -m supplementary.statistical_analysis.tables supplementary/results ./tables-new.md
+python -m supplementary.statistical_analysis.figure supplementary/results ./sensitivity-new.svg
+```
+
+The plot requires Matplotlib. The numerical audit additionally contains independent native optima and distances to them. The portable comparison excludes those fields and checks all shared values, the numerical table text and both indexes. The raw archive excludes private console logs, native libraries and absolute interpreter paths.
+
+A second reader uses only the standard library and the Python statistics module. It starts from the extracted measurements, checks the guard samples, counts successful and unsuccessful calls and recomputes the headline solver-selection and paired comparisons independently of the main analysis.
+
+```bash
+python -m supplementary.statistical_analysis.independent "$EVIDENCE" supplementary/results
+```
