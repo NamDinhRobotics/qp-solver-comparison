@@ -17,11 +17,14 @@ clone_dependency "$url" dep "$one" manifest
 clone_dependency "$url" dep "$two" manifest
 [[ $(cat manifest) == "dep $two" ]]
 : > manifest
-clone_dependency "$url" dep '' manifest
+# Exercise both policies explicitly even in a strict parent shell.
+if QPBENCH_REQUIRE_LOCK=1 clone_dependency "$url" dep '' manifest; then exit 1; fi
+[[ ! -s manifest ]]
+QPBENCH_REQUIRE_LOCK=0 clone_dependency "$url" dep '' manifest
 [[ $(cat manifest) == "dep $two" ]]
 touch dep/dirty
 if clone_dependency "$url" dep "$one" manifest; then exit 1; fi
 rm dep/dirty
-if clone_dependency "$url" dep invalid_ref manifest; then exit 1; fi
+if QPBENCH_REQUIRE_LOCK=0 clone_dependency "$url" dep invalid_ref manifest; then exit 1; fi
 [[ $(cat manifest) == "dep $two" ]]
 echo PASS

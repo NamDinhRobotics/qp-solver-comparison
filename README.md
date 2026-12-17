@@ -4,6 +4,8 @@ Code and data for *Formulation, defaults, and interfaces: a reproducible computa
 
 The study compares 14 quadratic programming solvers on sparse and condensed model predictive control (MPC) problems and a whole-body control (WBC) problem. The [earlier preprint](https://arxiv.org/abs/2510.21773) uses different numbering. The instructions below follow the submitted comparison.
 
+[Supplementary validation](VALIDATION.md) reports a separate Linux campaign with additional solvers, intermediate horizons and paired checks. [Reproduction instructions](REPRODUCIBILITY.md) cover its dependencies, timing guard and offline audit. The original paper replay below uses only the archived data.
+
 ## Recreate the paper's numerical tables and plots
 
 Run from the repository root with Python 3.12. A downloaded source ZIP also works. The replay reads the original JSON files locally. It needs no solver, compiler, GPU, LaTeX installation or manuscript.
