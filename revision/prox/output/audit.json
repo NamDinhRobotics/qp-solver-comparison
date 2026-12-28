@@ -1,0 +1,186 @@
+{
+  "checks": [
+    {
+      "default_first_triggers": 56,
+      "delayed_original_triggers": 8,
+      "largest_negative_magnitude": 4.724874338044881e-14,
+      "max_first_command_error_recovered": 0.18998804501763544,
+      "portable_roundoff": [],
+      "recording_hash": "ae539ab0516429c77bcfb2e065489b2a0e7591870ee88222e89e49c4a7896ce0",
+      "reference_checks": [
+        {
+          "active": 7,
+          "horizon": 10,
+          "optimum": -26.44809669909607,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 1.167035218463397e-14
+          }
+        },
+        {
+          "active": 9,
+          "horizon": 20,
+          "optimum": -431.92570792203685,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 1.1696199564426024e-13
+          }
+        },
+        {
+          "active": 10,
+          "horizon": 30,
+          "optimum": -2754.1103480488227,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 1.1251555243063649e-12
+          }
+        },
+        {
+          "active": 10,
+          "horizon": 40,
+          "optimum": -10862.101802649491,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 3.4660052605772762e-12
+          }
+        }
+      ],
+      "scalar": {
+        "error_range_after_sign_or_threshold_change": [
+          0.49268074087895775,
+          0.4995008475050713
+        ],
+        "max_direction_error": 7.461586903900752e-12,
+        "max_error_after_row_removal": 5.2722684507067186e-06
+      },
+      "signed_contradiction_iteration_range": [
+        3,
+        10008
+      ],
+      "signed_contradictions_with_tiny_negatives": 12,
+      "signed_hits_on_contradictions": 16,
+      "sources": {
+        "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+        "python": "3.12.13",
+        "python_extension": "proxsuite_pywrap_avx2.cpython-312-x86_64-linux-gnu.so",
+        "scalar_sha256": "953c29bee1078dba42d1c38bd5a9f6f5795da31fbe318626f9c192c1e6205ff1",
+        "versions": {
+          "clarabel": "0.11.1",
+          "numpy": "2.5.5",
+          "scipy": "1.18.1"
+        }
+      },
+      "support_positive_at_false_stops": 66,
+      "tight_false_stops": 2,
+      "tight_screen_misses_on_reported_solutions": 8,
+      "version": "0.8.2"
+    },
+    {
+      "default_first_triggers": 56,
+      "delayed_original_triggers": 8,
+      "largest_negative_magnitude": 4.724874338044881e-14,
+      "max_first_command_error_recovered": 0.18998804501763544,
+      "portable_roundoff": [],
+      "recording_hash": "2ff6928f0485b60cce1a70370d9c2f7e72e1e200fcb8e7327c38f7ab6a41ca0c",
+      "reference_checks": [
+        {
+          "active": 7,
+          "horizon": 10,
+          "optimum": -26.44809669909607,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 1.167035218463397e-14
+          }
+        },
+        {
+          "active": 9,
+          "horizon": 20,
+          "optimum": -431.92570792203685,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 1.1696199564426024e-13
+          }
+        },
+        {
+          "active": 10,
+          "horizon": 30,
+          "optimum": -2754.1103480488227,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 1.1251555243063649e-12
+          }
+        },
+        {
+          "active": 10,
+          "horizon": 40,
+          "optimum": -10862.101802649491,
+          "residuals": {
+            "complementarity": 0.0,
+            "dual": 0.0,
+            "primal": 0.0,
+            "stationarity": 3.4660052605772762e-12
+          }
+        }
+      ],
+      "scalar": {
+        "error_range_after_sign_or_threshold_change": [
+          0.49268074087895775,
+          0.4995008475050713
+        ],
+        "max_direction_error": 7.461586903900752e-12,
+        "max_error_after_row_removal": 5.2722684507067186e-06
+      },
+      "signed_contradiction_iteration_range": [
+        3,
+        10008
+      ],
+      "signed_contradictions_with_tiny_negatives": 12,
+      "signed_hits_on_contradictions": 16,
+      "sources": {
+        "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+        "python": "3.12.13",
+        "python_extension": "proxsuite_pywrap_avx2.cpython-312-x86_64-linux-gnu.so",
+        "scalar_sha256": "d3d1a55fae92269abd3debc91e95790af8e1a89e74036a52ea885518680721aa",
+        "versions": {
+          "clarabel": "0.11.1",
+          "numpy": "2.5.5",
+          "scipy": "1.18.1"
+        }
+      },
+      "support_positive_at_false_stops": 66,
+      "tight_false_stops": 2,
+      "tight_screen_misses_on_reported_solutions": 8,
+      "version": "0.8.4"
+    }
+  ],
+  "code_hashes": {
+    "audit.py": "50316701cb56af90b0424e56002112bddaa994ed026540d80cdb3e016226cca4",
+    "cases.py": "23d3e83257713cd898cdee64cab834a8dda81efcfdeea45e0cef639edfb05622",
+    "check.py": "6477e5128935a1a3fa8beae145473fa18732be01a1bd57ab5c12757761629aad",
+    "digest.py": "d8b4577f2c622c528990148750bd7cbe713ed8e9b915152d2a15eaadd879d3d2",
+    "first_step.py": "e302309468848971dcccf3764b361114eabede6189faf58fdf789a76c14cee09",
+    "prepare.py": "2e17aa2eae7dc6fdbbdc34a4cbb2c8f457d21b325c478b8cb3a95c9d0b0c55e7",
+    "run.py": "d9be9a1f24323a5096ffeffbe2133bd7e4991593098902a81b14745ae07806f8",
+    "scalar.py": "e7cbd7655d5c3654b3c016e7edc7792da5b69d071b0d334476be0613b34313ff",
+    "test_prox.py": "d4b11eea091339a54ab1da6ca17473dc53fc17020c5189e6251c9e344b464869",
+    "verify.py": "54fc037010a101f2037451207cac5ab866b0dc992a5b8de306a9f203ed2b2fd9"
+  },
+  "numpy": "2.5.5",
+  "platform": "x86_64",
+  "python": "3.12.13",
+  "reference_rows_sha256": "71d11576562f95eac8290dccdc840e7470e2112c3aa0d4f5f1a8aa6226c5427a"
+}

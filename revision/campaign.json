@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "baseline": "b3d1d6b965a5feaf31a07e59e9e517a32709fd0b",
+  "cpu": {
+    "main": 4,
+    "sweep": 4,
+    "ablate": 12,
+    "tails": 4,
+    "dynamic": 12,
+    "online": 12,
+    "recovery": 12,
+    "roster": 12,
+    "persistent": 12,
+    "auxiliary": 12
+  },
+  "stress": "stress-01",
+  "accuracy": "accuracy-02",
+  "mixed": "mixed-02",
+  "cuda": [
+    "cuda-02",
+    "cuda-b2-04",
+    "cuda-b3-04",
+    "cuda-b4-04"
+  ],
+  "warp": [
+    "warp-02",
+    "warp-b2-02",
+    "warp-b3-04",
+    "warp-b4-04"
+  ],
+  "closed": "closed-loop-01",
+  "prox": [
+    "run-prox082-02",
+    "run-prox084-02",
+    "scalar-prox082-02",
+    "scalar-prox084-02"
+  ],
+  "sweep": [
+    "sweep-02",
+    "repeat-1-02",
+    "repeat-2-02"
+  ],
+  "ablate": [
+    "ablate-03"
+  ],
+  "tails": [
+    "tail-fast-0-02",
+    "tail-fast-1-02",
+    "tail-fast-2-02",
+    "tail-fast-3-04",
+    "tail-fast-4-04",
+    "tail-hot-04"
+  ],
+  "cadence": [
+    "cadence-1-02",
+    "cadence-2-02",
+    "cadence-3-02",
+    "cadence-4-02"
+  ],
+  "dynamic": [
+    "dyn-0-10-03",
+    "dyn-0-30-03",
+    "dyn-0-40-03",
+    "dyn-1-10-04",
+    "dyn-1-30-04",
+    "dyn-1-40-04",
+    "dyn-2-10-04",
+    "dyn-2-30-04",
+    "dyn-2-40-04"
+  ],
+  "online": [
+    "online-0-02",
+    "online-1-02",
+    "online-2-02"
+  ],
+  "recovery": [
+    "recovery-0-02",
+    "recovery-1-04",
+    "recovery-2-04"
+  ],
+  "polygon": "polygon-02",
+  "roster": [
+    "roster-0-02",
+    "roster-1-02",
+    "roster-2-02"
+  ],
+  "persistent": [
+    "persistent-0-04",
+    "persistent-1-04",
+    "persistent-2-04"
+  ],
+  "auxiliary": "auxiliary-01",
+  "persistent_check": "check-persistent-01",
+  "roster_check": "check-roster-01",
+  "inner": "inner-feedback-01"
+}

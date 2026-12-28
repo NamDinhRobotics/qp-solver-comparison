@@ -1,0 +1,213 @@
+{
+  "cells": 255,
+  "hot": {
+    "qpOASES": {
+      "maximum": 4188.473222,
+      "median": 4168.569218000001,
+      "n": 100,
+      "over30": 100,
+      "p99": 4179.449346
+    },
+    "qpOASES_hotstart": {
+      "maximum": 118.840936,
+      "median": 75.864712,
+      "n": 100,
+      "over30": 100,
+      "p99": 108.021659
+    },
+    "qpOASES_mpc": {
+      "maximum": 20.212145,
+      "median": 19.376908,
+      "n": 100,
+      "over30": 0,
+      "p99": 20.00715
+    },
+    "qpOASES_mpc_hotstart": {
+      "maximum": 35.107291,
+      "median": 23.0824895,
+      "n": 100,
+      "over30": 5,
+      "p99": 32.532643
+    }
+  },
+  "reference_kkt_max": 2.3954449535068534e-13,
+  "rows": {
+    "clarabel": {
+      "cells": 255,
+      "first": 0.04017596118578126,
+      "largest": 0.1140165289452133,
+      "pairs": 1785,
+      "under_001N": 171,
+      "worst": {
+        "all_max": 0.1140165289452133,
+        "cell": [
+          0,
+          24,
+          4
+        ],
+        "first_max": 0.008457243978966744,
+        "pair": [
+          "clarabel",
+          "clarabel"
+        ],
+        "reps": 7,
+        "solver": "clarabel"
+      }
+    },
+    "cvxopt": {
+      "cells": 255,
+      "first": 0.4826930260322655,
+      "largest": 0.5302245853117293,
+      "pairs": 1785,
+      "under_001N": 105,
+      "worst": {
+        "all_max": 0.5302245853117293,
+        "cell": [
+          0,
+          24,
+          0
+        ],
+        "first_max": 0.4826930260322655,
+        "pair": [
+          "cvxopt",
+          "cvxopt"
+        ],
+        "reps": 7,
+        "solver": "cvxopt"
+      }
+    },
+    "daqp": {
+      "cells": 255,
+      "first": 4.0289642455615393e-10,
+      "largest": 5.191509444557596e-10,
+      "pairs": 1785,
+      "under_001N": 255,
+      "worst": {
+        "all_max": 5.191509444557596e-10,
+        "cell": [
+          0,
+          24,
+          2
+        ],
+        "first_max": 3.0607050227615673e-10,
+        "pair": [
+          "daqp",
+          "daqp"
+        ],
+        "reps": 7,
+        "solver": "daqp"
+      }
+    },
+    "ecos": {
+      "cells": 252,
+      "first": 0.0128126595391862,
+      "largest": 0.03708007804330338,
+      "pairs": 1764,
+      "under_001N": 216,
+      "worst": {
+        "all_max": 0.03708007804330338,
+        "cell": [
+          0,
+          22,
+          4
+        ],
+        "first_max": 0.00167840116582596,
+        "pair": [
+          "ecos",
+          "ecos"
+        ],
+        "reps": 7,
+        "solver": "ecos"
+      }
+    },
+    "fastest-screened": {
+      "cells": 255,
+      "first": 0.004242390795944573,
+      "largest": 0.039577548423999076,
+      "pairs": 1785,
+      "under_001N": 237,
+      "worst": {
+        "all_max": 0.039577548423999076,
+        "cell": [
+          0,
+          24,
+          0
+        ],
+        "first_max": 0.0032451999481111216,
+        "pair": [
+          "piqp",
+          "quadprog"
+        ],
+        "reps": 7,
+        "solver": "fastest-screened"
+      }
+    },
+    "highs": {
+      "cells": 255,
+      "first": 2.3153762143124368e-06,
+      "largest": 4.200080276461904e-06,
+      "pairs": 1785,
+      "under_001N": 255,
+      "worst": {
+        "all_max": 4.200080276461904e-06,
+        "cell": [
+          0,
+          8,
+          2
+        ],
+        "first_max": 1.7560977809694123e-06,
+        "pair": [
+          "highs",
+          "highs"
+        ],
+        "reps": 7,
+        "solver": "highs"
+      }
+    },
+    "piqp": {
+      "cells": 255,
+      "first": 0.049771925534294326,
+      "largest": 0.0906126199716919,
+      "pairs": 1785,
+      "under_001N": 159,
+      "worst": {
+        "all_max": 0.0906126199716919,
+        "cell": [
+          0,
+          24,
+          0
+        ],
+        "first_max": 0.049771925534294326,
+        "pair": [
+          "piqp",
+          "piqp"
+        ],
+        "reps": 7,
+        "solver": "piqp"
+      }
+    },
+    "scs": {
+      "cells": 9,
+      "first": 1.6711220127452364,
+      "largest": 1.7679883600532555,
+      "pairs": 63,
+      "under_001N": 3,
+      "worst": {
+        "all_max": 1.7679883600532555,
+        "cell": [
+          0,
+          13,
+          0
+        ],
+        "first_max": 1.6711220127452364,
+        "pair": [
+          "scs",
+          "scs"
+        ],
+        "reps": 7,
+        "solver": "scs"
+      }
+    }
+  },
+  "sha256": "43a47a2f5aad4a75f0876279ab941126768d421df1e209cbd5f20516e1a5ece6"
+}

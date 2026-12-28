@@ -2,11 +2,17 @@
 
 Code and data for *Formulation, defaults, and interfaces: a reproducible computational comparison of convex QP solvers for real-time control*.
 
-The study compares 14 quadratic programming solvers on sparse and condensed model predictive control (MPC) problems and a whole-body control (WBC) problem. The [earlier preprint](https://arxiv.org/abs/2510.21773) uses different numbering. The instructions below follow the submitted comparison.
+Three sets of evidence answer different questions.
 
-[Supplementary validation](VALIDATION.md) reports a separate Linux campaign with additional solvers, intermediate horizons and paired checks. [Reproduction instructions](REPRODUCIBILITY.md) cover its dependencies, timing guard and offline audit. The original paper replay below uses only the archived data.
+| Study | Scope | Reproduction |
+| --- | --- | --- |
+| Original comparison | Fourteen solvers. All 82 printed rows from the original Tables 3–12 match the [earlier preprint of this work by Van-Nam Dinh, v3](https://arxiv.org/abs/2510.21773v3). | [Original replay](#recreate-the-original-comparisons-numerical-tables-and-plots) and [row check](revision/results/v3.json) |
+| Public validation | [Seven additional checks](VALIDATION.md), including HPIPM, qpSWIFT and intermediate horizons. | [Release validation-2026-12-17](https://github.com/NamDinhRobotics/qp-solver-comparison/releases/tag/validation-2026-12-17) and [instructions](REPRODUCIBILITY.md) |
+| Extended journal study | Common solver entry point, native construction costs, solver diagnostics, contact changes, deadline performance, CUDA and simulated feedback. | [Release revision-2026-12-28](https://github.com/NamDinhRobotics/qp-solver-comparison/releases/tag/revision-2026-12-28) with both archives and checksums, and [reproduction guide](revision/README.md) |
 
-## Recreate the paper's numerical tables and plots
+For the revised article start with the [revision guide](revision/README.md). The original scripts below keep the original numbering and archived measurements. The studies use different timing boundaries. Do not pool their samples.
+
+## Recreate the original comparison's numerical tables and plots
 
 Run from the repository root with Python 3.12. A downloaded source ZIP also works. The replay reads the original JSON files locally. It needs no solver, compiler, GPU, LaTeX installation or manuscript.
 
